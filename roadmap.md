@@ -9,7 +9,7 @@
 | Autonomous | Fix whatever the phone test turns up. After phone approval: Backlog 13 clean-up if Scott says yes; Backlog 7 named constants. |
 | Blockers | None. The refresh has only been machine-tested (Chromium); the phone test is the gate before merging. |
 
-<!-- CHIEF OF STAFF NOTE: The Status block above is read by the daily review. Keep every field current.
+<!-- STATUS BLOCK NOTE: The Status block above is read by Duet on GitHub and by every Claude session. Keep every field current, and push.
      Format must stay as a table. Do not rename fields. "None" is a valid value for any field. -->
 
 # FormCheck — AI Fitness Form Coach

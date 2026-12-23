@@ -4,7 +4,7 @@
 
 **What changed**
 
-- Scott asked for a full refresh ("no interview, just go to town… make sure it's secure"). Built on branch `worktree-refresh-2026-12`, delivered as a draft pull request. Not merged, not deployed.
+- Scott asked for a full refresh ("no interview, just go to town… make sure it's secure"). Built on branch `worktree-refresh-2026-12`, delivered as draft pull request [#3](https://github.com/birdsfan112/formchecker/pull/3). Not merged, not deployed.
 - **Form checking:** angle math corrected for picture shape; median smoothing; visibility-weighted sides; glitch guards (450 ms rep, 180 ms return, 300 ms fault persistence); half reps and missed lockouts named; lost-tracking gate; calibration saved and rebuilt as a turning-point detector; lunge torso and pull-up chin/swing checks rewritten.
 - **Animations:** one code-drawn figure for all 22 exercises (welcome, picker, "how it moves", start-position guide). Video pipeline and picker PNG rebuild superseded.
 - **UX:** new welcome screen, picker, rest screen with set summary, settings sheet, portrait + landscape, cancellable countdown, wake lock, backgrounding recovery.
@@ -16,7 +16,14 @@
 
 **Next session:** Scott phone-tests using `docs/specs/refresh-2026-12.md` §7, then merges. Fix whatever the phone test finds.
 
-**Recorded Misses:** The first mutation-check run hung because the test runner called `process.exit()` right after printing (intermittent on Windows); fixed by setting `process.exitCode`. The refresh has not been run on a real phone or in Safari.
+**Still open:** nothing has run on a real phone or in Safari. Two deployment questions are Scott's (roadmap Backlog 13 and 17). The worktree `.claude/worktrees/refresh-2026-12` is kept on purpose so the phone test can run from it.
+
+**Bug found on the way:** the first mutation-check run hung because the test runner called `process.exit()` right after printing (intermittent on Windows); fixed by setting `process.exitCode`.
+
+**Skill deviations:** session-closure Steps 4b and 5 (merge to main, remove the worktree) were skipped on purpose: `main` deploys to the live site and this has not been phone-tested, so it stays a draft pull request. sprint-start Step 2 (confirm scope with Scott) and the project's "present a plan first" hard stops were skipped at Scott's instruction ("no interview, just go to town").
+
+**Recorded Misses:**
+- [FormChecker CLAUDE.md: Principle 2, one fix at a time] — `index.html` was rebuilt in one large pass and tested afterwards, not change by change. The rebuilt test suite and the mutation check were the safety net.
 
 ---
 
