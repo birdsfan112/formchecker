@@ -1,0 +1,6 @@
+# Third-party files must stay byte-for-byte identical to the published package
+# (tests verify their checksums), so git must never convert their line endings.
+vendor/** -text
+
+# Windows batch files need Windows line endings or "goto" can miss its label.
+*.bat text eol=crlf

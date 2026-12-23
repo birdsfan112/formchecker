@@ -1,5 +1,53 @@
 # FormChecker Session Log Archive
 
+### 2026-12-23 — First phone test passed; refresh published to GitHub Pages
+
+**What changed**
+
+- **Phone test.** Phone mode over home Wi-Fi failed first: the phone got "server stopped responding". Cause: Windows files the home Wi-Fi as a Public network and its firewall lets Python accept connections on Private networks only; the server's log showed no visit from the phone. No firewall setting was changed. The test ran over Tailscale instead (laptop's Tailscale address, on a different port because 8443 is already taken there).
+- **Scott's verdict:** "App works great. Much better than before." He then asked for it on GitHub Pages for sharing, as before.
+- **Published.** Full test gate re-run before the merge (152 unit, 16 server, 49 browser, 34 of 34 deliberate breakages caught). Pull request [#3](https://github.com/birdsfan112/formchecker/pull/3) marked ready and merged to `main`; GitHub Pages was still switched on for `main`, so the merge is the deploy. Site: https://birdsfan112.github.io/formchecker/.
+- **Live site checked by machine after the merge:** right version, welcome screen, camera start, the real pose model loading from the site itself, no requests to other sites, no security-policy violations, vendored files match their checksums.
+- Roadmap: Phase → "Refresh live — exercise-by-exercise phone checks"; two sprint boxes ticked; Decision added (publish); Backlog 18 added (phone mode blocked by the laptop's firewall — options for Scott).
+- `docs/lessons-learned.md`: entry on the firewall finding.
+
+**Still open:** the item-by-item phone checks (Current Sprint) — the first pass was a general verdict, not item by item. Scott's calls: Backlog 13 (delete `assets/` and `pipeline/`), Backlog 17 (own site address), Backlog 18 (phone mode route), whether Priority stays active.
+
+**Next session:** start by asking Scott what the item-by-item phone checks turned up, and fix that.
+
+**Skill deviations:** none.
+
+**Recorded Misses:** none
+
+---
+
+### 2026-12-22 — Full refresh: form checking, animations, UX, security
+
+**What changed**
+
+- Scott asked for a full refresh ("no interview, just go to town… make sure it's secure"). Built on branch `worktree-refresh-2026-12`, delivered as draft pull request [#3](https://github.com/birdsfan112/formchecker/pull/3). Not merged, not deployed.
+- **Form checking:** angle math corrected for picture shape; median smoothing; visibility-weighted sides; glitch guards (450 ms rep, 180 ms return, 300 ms fault persistence); half reps and missed lockouts named; lost-tracking gate; calibration saved and rebuilt as a turning-point detector; lunge torso and pull-up chin/swing checks rewritten.
+- **Animations:** one code-drawn figure for all 22 exercises (welcome, picker, "how it moves", start-position guide). Video pipeline and picker PNG rebuild superseded.
+- **UX:** new welcome screen, picker, rest screen with set summary, settings sheet, portrait + landscape, cancellable countdown, wake lock, backgrounding recovery.
+- **Security:** pose library self-hosted with checksums; strict page security policy; no network calls; saved data sanitized; no HTML built from data; CSV formula guard; `server.py` rewritten as a fixed allow-list (laptop mode used to share the whole folder, including `key.pem`); yt-dlp floor raised to 2026.07.04 (4 advisories closed).
+- **Tests rebuilt** to run the real app script: 152 unit, 16 server, 49 browser; mutation check catches 34 of 34 deliberate breakages. Two real bugs found by the new tests and fixed.
+- **Independent security review** (separate agent): no exploitable bug in the app. Applied its hardening: frame check, camera off in the background, Windows key-file lock (icacls), per-device connection cap and request deadline, `start.bat` runs from its own folder. Two deployment risks recorded as known limits (shared `github.io` address shares camera permission; phone mode's home-made certificate).
+- **Thresholds:** push-up/plank hip-sag limits converted from "145/155" on the uncorrected picture to 135/147 true degrees, to keep the phone-tested leniency.
+- Roadmap: Priority parked → active (Scott asked for the work; his call whether it stays), two decisions superseded, six added, sprint replaced with the phone-test checklist.
+
+**Next session:** Scott phone-tests using `docs/specs/refresh-2026-12.md` §7, then merges. Fix whatever the phone test finds.
+
+**Still open:** nothing has run on a real phone or in Safari. Two deployment questions are Scott's (roadmap Backlog 13 and 17). The worktree `.claude/worktrees/refresh-2026-12` is kept on purpose so the phone test can run from it.
+
+**Bug found on the way:** the first mutation-check run hung because the test runner called `process.exit()` right after printing (intermittent on Windows); fixed by setting `process.exitCode`.
+
+**Skill deviations:** session-closure Steps 4b and 5 (merge to main, remove the worktree) were skipped on purpose: `main` deploys to the live site and this has not been phone-tested, so it stays a draft pull request. sprint-start Step 2 (confirm scope with Scott) and the project's "present a plan first" hard stops were skipped at Scott's instruction ("no interview, just go to town").
+
+**Recorded Misses:**
+- [FormChecker CLAUDE.md: Principle 2, one fix at a time] — `index.html` was rebuilt in one large pass and tested afterwards, not change by change. The rebuilt test suite and the mutation check were the safety net.
+
+---
+
 ### 2026-06-22 — Project parked
 
 **What changed**

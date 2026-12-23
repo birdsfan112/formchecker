@@ -1,10 +1,14 @@
 {
   "name": "formchecker",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "scripts": {
     "test": "node tests.js",
-    "test:playwright": "playwright test"
+    "test:server": "py -m unittest tests/test_server.py",
+    "test:browser": "playwright test --trace off",
+    "test:playwright": "playwright test --trace off",
+    "test:bite": "node tests/mutation-check.js",
+    "check": "node check-syntax.js"
   },
   "devDependencies": {
     "@playwright/test": "^1.52.0"
