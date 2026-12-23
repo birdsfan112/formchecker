@@ -1,6 +1,6 @@
 # FormCheck refresh — December 2026
 
-**Date:** 2026-12-22 (EST) · **Branch:** `worktree-refresh-2026-12` · **Status:** built and machine-tested; **not yet tested on a phone**
+**Date:** 2026-12-22 (EST) · **Status:** **published 2026-12-23** at https://birdsfan112.github.io/formchecker/ (pull request #3 merged to `main`) after Scott's first iPhone test: "App works great. Much better than before." The item-by-item phone checks in §7 are still open.
 
 Scott's brief: *"evaluate a full refresh. Better form checking, better animations, better UX. No interview, just go to town. And make sure it's secure."*
 
@@ -119,6 +119,7 @@ Engine constants, all in `index.html`: `FAULT_PERSIST_MS = 300`, `MIN_RETURN_MS 
 - **Shared site address — storage *and* camera permission.** On GitHub Pages every project under the same account lives at one site address (`birdsfan112.github.io`). Browsers hand out storage and remembered permissions per site address, not per project. So another of Scott's own pages there could read or write FormCheck's saved data — which is why saved data is treated as untrusted — and, if the camera was allowed "always", could open the camera without asking. Today every page at that address is Scott's own. It matters if one of them ever has an injection bug or shows outside content. *The real fix is a separate site address for FormCheck* (a custom domain, or a GitHub organization of its own) — Scott's call, roadmap Backlog 17. Until then: allow the camera "this time" rather than "always".
 - **Phone mode is visible to the local network.** Anyone on the same Wi-Fi can load the app from the laptop. They get only the public app files.
 - **Phone mode's certificate is home-made.** The phone shows a warning the first time, and it cannot prove it is really talking to the laptop — someone else on the same Wi-Fi could pretend to be it. Use phone mode on your own Wi-Fi only; away from home use the published site, which has a real certificate.
+- **Phone mode is blocked on Scott's laptop as it is set up today.** Windows files the home Wi-Fi as a *Public* network, and its firewall lets Python accept connections on *Private* networks only. The phone address that phone mode prints therefore times out ("server stopped responding"). Found on 2026-12-23; that day's phone test ran over Tailscale instead (the laptop's Tailscale address, server on a different port because 8443 is already taken there). Nothing was changed in the firewall. Options are in roadmap Backlog 18. For everyday use the published site makes phone mode unnecessary.
 - **The existing `key.pem`** in the main FormChecker folder was made before the key was locked down. It is tightened automatically the next time phone mode starts. If anyone else has an account on the laptop, delete `cert.pem` and `key.pem` once so a fresh pair is made.
 - **The repository and site are public.** Nothing private is in them; keep it that way.
 - **The pose library is the 2023 "legacy" MediaPipe Pose.** It is pinned and checksummed. Moving to the newer MediaPipe Tasks library is a possible later project.
@@ -138,7 +139,7 @@ The old suite tested *copies* of the app's functions, so the app could break whi
 | Browser | `npm run test:browser` | 49 | Real Chromium, served by the real `server.py`: every exercise, a full set end to end, animations, security. About 2 minutes. |
 | "Do the tests bite?" | `node tests/mutation-check.js` | 34 | Breaks the app on purpose 34 different ways and confirms the tests notice each one. |
 
-Result on 2026-12-22: all green; **34 of 34 deliberate breakages caught**. The first run of the mutation check caught 27 of 31 — the four gaps were closed with new tests.
+Result on 2026-12-22: all green; **34 of 34 deliberate breakages caught**. Re-run on 2026-12-23 just before publishing: all green again. The first run of the mutation check caught 27 of 31 — the four gaps were closed with new tests.
 
 **Independent security review (2026-12-22).** A separate reviewer, given the code and not the conclusions, found no remotely exploitable bug in the app: data never reaches the page as HTML, and nothing sends anything off the device. It raised two deployment risks (the shared site address and the home-made phone-mode certificate — both now in the known limits above) and five hardening items, all applied: the frame check, camera off in the background, the Windows key-file lock, the server connection limits, and `start.bat` running from its own folder.
 
@@ -159,7 +160,9 @@ Two real bugs were found by writing these tests and fixed: slow calibration reps
 
 ## 7. Phone checklist for Scott
 
-Everything below needs a real phone. First: hard-refresh, or add `?v=2` to the address, so the phone does not show the old cached page.
+Everything below needs a real phone. Use the live site and check that Settings shows version 2026.12.22; if it does not, reload — the phone is showing an old cached page.
+
+*2026-12-23: item 1 passed on Scott's iPhone ("App works great. Much better than before."). Items 2–10 were not reported one by one.*
 
 1. **iPhone Safari loads it.** Camera prompt appears, then "Loading pose model…" clears within about 15 seconds. *This is the most important check* — the new security policy could only be machine-tested in Chrome.
 2. **Calibrate & Start.** Three squats, three push-ups, at a normal or slow pace. Close and reopen: it should say the calibration is saved.
@@ -178,6 +181,7 @@ Everything below needs a real phone. First: hard-refresh, or add `?v=2` to the a
 
 - A voice cue that is dropped by the one-cue-per-rep rule still uses up its 15-second cooldown, so it can be delayed longer than intended.
 - Named constants for the remaining per-exercise limits (roadmap Backlog #7). `BODY_LINE_SAG` / `BODY_LINE_MILD` are the first two.
-- Remove the unused `assets/` and `pipeline/` folders once the rig is phone-approved.
+- Remove the unused `assets/` and `pipeline/` folders once Scott is happy with the drawn figures on all 22 cards (roadmap Backlog 13).
 - Consider the newer MediaPipe Tasks pose library.
 - Decide whether FormCheck gets its own site address (§4, known limits).
+- Decide how phone mode should reach the phone on Scott's laptop: Tailscale as a proper `start.bat` choice, or one firewall rule (§4, known limits; roadmap Backlog 18).

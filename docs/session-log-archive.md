@@ -1,5 +1,26 @@
 # FormChecker Session Log Archive
 
+### 2026-12-23 — First phone test passed; refresh published to GitHub Pages
+
+**What changed**
+
+- **Phone test.** Phone mode over home Wi-Fi failed first: the phone got "server stopped responding". Cause: Windows files the home Wi-Fi as a Public network and its firewall lets Python accept connections on Private networks only; the server's log showed no visit from the phone. No firewall setting was changed. The test ran over Tailscale instead (laptop's Tailscale address, on a different port because 8443 is already taken there).
+- **Scott's verdict:** "App works great. Much better than before." He then asked for it on GitHub Pages for sharing, as before.
+- **Published.** Full test gate re-run before the merge (152 unit, 16 server, 49 browser, 34 of 34 deliberate breakages caught). Pull request [#3](https://github.com/birdsfan112/formchecker/pull/3) marked ready and merged to `main`; GitHub Pages was still switched on for `main`, so the merge is the deploy. Site: https://birdsfan112.github.io/formchecker/.
+- **Live site checked by machine after the merge:** right version, welcome screen, camera start, the real pose model loading from the site itself, no requests to other sites, no security-policy violations, vendored files match their checksums.
+- Roadmap: Phase → "Refresh live — exercise-by-exercise phone checks"; two sprint boxes ticked; Decision added (publish); Backlog 18 added (phone mode blocked by the laptop's firewall — options for Scott).
+- `docs/lessons-learned.md`: entry on the firewall finding.
+
+**Still open:** the item-by-item phone checks (Current Sprint) — the first pass was a general verdict, not item by item. Scott's calls: Backlog 13 (delete `assets/` and `pipeline/`), Backlog 17 (own site address), Backlog 18 (phone mode route), whether Priority stays active.
+
+**Next session:** start by asking Scott what the item-by-item phone checks turned up, and fix that.
+
+**Skill deviations:** none.
+
+**Recorded Misses:** none
+
+---
+
 ### 2026-12-22 — Full refresh: form checking, animations, UX, security
 
 **What changed**
