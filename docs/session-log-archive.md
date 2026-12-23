@@ -1,5 +1,25 @@
 # FormChecker Session Log Archive
 
+### 2026-12-22 — Full refresh: form checking, animations, UX, security
+
+**What changed**
+
+- Scott asked for a full refresh ("no interview, just go to town… make sure it's secure"). Built on branch `worktree-refresh-2026-12`, delivered as a draft pull request. Not merged, not deployed.
+- **Form checking:** angle math corrected for picture shape; median smoothing; visibility-weighted sides; glitch guards (450 ms rep, 180 ms return, 300 ms fault persistence); half reps and missed lockouts named; lost-tracking gate; calibration saved and rebuilt as a turning-point detector; lunge torso and pull-up chin/swing checks rewritten.
+- **Animations:** one code-drawn figure for all 22 exercises (welcome, picker, "how it moves", start-position guide). Video pipeline and picker PNG rebuild superseded.
+- **UX:** new welcome screen, picker, rest screen with set summary, settings sheet, portrait + landscape, cancellable countdown, wake lock, backgrounding recovery.
+- **Security:** pose library self-hosted with checksums; strict page security policy; no network calls; saved data sanitized; no HTML built from data; CSV formula guard; `server.py` rewritten as a fixed allow-list (laptop mode used to share the whole folder, including `key.pem`); yt-dlp floor raised to 2026.07.04 (4 advisories closed).
+- **Tests rebuilt** to run the real app script: 152 unit, 16 server, 49 browser; mutation check catches 34 of 34 deliberate breakages. Two real bugs found by the new tests and fixed.
+- **Independent security review** (separate agent): no exploitable bug in the app. Applied its hardening: frame check, camera off in the background, Windows key-file lock (icacls), per-device connection cap and request deadline, `start.bat` runs from its own folder. Two deployment risks recorded as known limits (shared `github.io` address shares camera permission; phone mode's home-made certificate).
+- **Thresholds:** push-up/plank hip-sag limits converted from "145/155" on the uncorrected picture to 135/147 true degrees, to keep the phone-tested leniency.
+- Roadmap: Priority parked → active (Scott asked for the work; his call whether it stays), two decisions superseded, six added, sprint replaced with the phone-test checklist.
+
+**Next session:** Scott phone-tests using `docs/specs/refresh-2026-12.md` §7, then merges. Fix whatever the phone test finds.
+
+**Recorded Misses:** The first mutation-check run hung because the test runner called `process.exit()` right after printing (intermittent on Windows); fixed by setting `process.exitCode`. The refresh has not been run on a real phone or in Safari.
+
+---
+
 ### 2026-06-22 — Project parked
 
 **What changed**

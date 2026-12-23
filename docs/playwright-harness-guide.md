@@ -1,179 +1,68 @@
-# Playwright Test Harness Guide
+# FormCheck — Testing Guide
 
-FormChecker automated smoke tests: how the harness works, how to run it, and how to expand it.
+Rewritten for the December 2026 refresh. Four kinds of test, fastest first.
 
----
+| Command | What it checks | Time |
+|---|---|---|
+| `node tests.js` | The app's real code, run in a stand-in browser. Plus security guards. | ~1 s |
+| `py -m unittest tests/test_server.py` | The local server (`server.py`). | ~2 s |
+| `npm run test:browser` | The app in real Chromium, served by the real `server.py`. | ~2 min |
+| `node tests/mutation-check.js` | Breaks the app on purpose and confirms the tests notice. | ~40 s |
 
-## Quick start
+Run `node tests.js` after every change. Run all four before merging.
 
-```bash
-# Install deps (once)
-npm install
+## How the unit tests work
 
-# Run all tests
-npm run test:playwright
+Think of `tests/harness.js` as a flight simulator for the app. It loads the real script out of `index.html` and gives it a fake screen, a fake clock, fake storage, a fake camera and a fake voice. Nothing is copied or re-implemented, so the tests cannot drift from the app.
 
-# Run a specific file
-npx playwright test squat-rep-counter
+```js
+const { boot } = require('../harness');
+const poses = require('../poses');
 
-# Show browser (headed mode, useful for debugging)
-npx playwright test --headed
+const app = boot();                       // a fresh app
+app.startSet('squat');                    // choose an exercise and start the set
+app.hold(poses.squat({ knee: 172 }), 350);   // stand for 350 ms
+app.frame(poses.squat({ knee: 85 }));        // one camera frame at the bottom
+app.api.state.reps;                       // the app's real state
+app.spoken;                               // everything the voice said
+app.text('form-feedback');                // what is on screen
 ```
 
-Tests run in ~35 seconds and require no real webcam.
+- `tests/poses.js` builds body positions by angle (`poses.pushup({ elbow: 90, back: 130 })`).
+- `tests/framework.js` is the tiny test runner (`section`, `test`, `assert…`).
+- Tests live in `tests/unit/*.test.js` and are picked up automatically.
+- The fake clock only moves when a test moves it (`app.advance(ms)`, `app.hold(…)`), so timing tests are exact.
 
----
+## How the browser tests work
 
-## Architecture
+`tests/playwright/exercises/`:
 
-### Why DOM state instead of JS globals
-
-All app code in `index.html` is wrapped in a single `window.addEventListener('load', fn)` callback (line 360). This puts `exerciseRegistry`, `addExercise`, and every other app variable in a **closure** — they are not accessible on `window.*` and cannot be reached by `page.evaluate()`.
-
-The harness works around this by reading **observable DOM state** instead:
-
-| What to check | DOM hook |
+| File | Covers |
 |---|---|
-| Exercise exists in registry | `#exercise-select option[value="<id>"]` |
-| Exercise is timed | Option text contains `(timed)` |
-| All exercises registered | Count of `#exercise-select` options |
-| Page loaded + JS ran | `#camera-permission` visible |
-| App in idle state | `#camera-permission` hidden after click |
-| Current exercise name | `#exercise-name` text content |
-| Rep/timer display | `#rep-counter` text content |
+| `app-shell.spec.ts` | Clean load, welcome screen, all 22 exercises listed, layout fits a phone. |
+| `exercises.spec.ts` | Every exercise counts reps or runs its clock. |
+| `workout-flow.spec.ts` | A whole set: countdown → reps → rest screen → log → export. |
+| `animations.spec.ts` | The drawn figures appear and move. |
+| `security.spec.ts` | Hostile saved data, the page security policy, the real pose model, the server allow-list. |
 
-### MediaPipe CDN mocking
+The camera is Chromium's fake camera (a black picture). The pose model is replaced by a stand-in, and tests feed the app poses from the same `tests/poses.js`. `security.spec.ts` loads the real model once.
 
-`index.html` loads MediaPipe v0.5 via three blocking `<script crossorigin="anonymous">` tags from `cdn.jsdelivr.net`. Without mocking, `page.goto()` hangs waiting for the CDN.
+The app calls `window.__FORMCHECK_TEST_HOOK__` at start-up if a test defined it; `_helpers.ts` uses that to reach the app's real functions as `window.__fc`.
 
-`loadPage()` in `_helpers.ts` does two things:
+**If Playwright says its browser is missing:** run `npx playwright install chromium`, or set `FORMCHECK_CHROMIUM` to the path of a Chrome/Chromium you already have.
 
-1. **`page.addInitScript()`** — injects stub classes (`Pose`, `Camera`, `drawConnectors`, etc.) into the page *before any script runs*, so the inline load callback finds them already defined.
+## "Do the tests bite?"
 
-2. **`page.route(/cdn\.jsdelivr\.net/)`** — intercepts all CDN requests and returns empty JavaScript bodies with `Access-Control-Allow-Origin: *`. The CORS header is required because the `<script>` tags have `crossorigin="anonymous"`.
+`tests/mutation-check.js` holds a list of deliberate breakages — "count a rep with no glitch guard", "ask for the microphone", "load a script from a CDN". For each one it makes a broken copy of `index.html` in a temp folder, runs `node tests.js` against it, and expects a failure.
 
-```
-addInitScript → stubs defined before page scripts run
-page.route    → CDN scripts return instantly (empty body)
-page.goto     → load event fires, callback runs, 22 exercises registered
-```
+When you add an important rule to the app, add a line here that breaks it.
 
-### Fake webcam
+## Writing a test for a bug fix
 
-`playwright.config.ts` passes Chrome flags to inject a Y4M file as the camera device:
+1. Reproduce the bug in a unit test first (it should fail).
+2. Fix `index.html`.
+3. The test passes. Run the whole suite.
 
-```
---use-fake-device-for-media-stream
---use-file-for-fake-video-capture=tests/playwright/fixtures/black-frame-320x240.y4m
-```
+## What these tests cannot do
 
-The stub file is a single black frame at 320×240 / 1fps. Chrome loops it indefinitely. MediaPipe receives all-black frames and returns `poseLandmarks = null` every frame — so the rep counter stays at 0 and no form cues fire.
-
----
-
-## Helpers (`tests/playwright/exercises/_helpers.ts`)
-
-| Export | Purpose |
-|---|---|
-| `loadPage(page)` | Navigate with CDN mocked; resolves after load callback completes |
-| `waitForApp(page)` | Wait for welcome screen (confirms page + JS are healthy) |
-| `exerciseExistsInSelect(page, id)` | Returns true if id is in the hidden `<select>` |
-| `exerciseIsTimed(page, id)` | Returns true if option text contains `(timed)` |
-| `getAllExerciseIds(page)` | Returns all option values (regression: count should be 22) |
-| `jumpToWorkout(page)` | Click "Jump to Workout", wait for welcome overlay to hide |
-| `switchExercise(page, id)` | Set `<select>` value + dispatch change event |
-| `getExerciseName(page)` | Read `#exercise-name` text |
-| `getRepCounterText(page)` | Read `#rep-counter` text |
-| `startWorkout(page)` | Fire the "Ready" button and wait for the 3-second countdown to complete; app enters active state |
-| `makeLandmarks(overrides)` | Build a 33-landmark array (all `{x:0.5, y:0.5, z:0, visibility:1}`) with selective per-index overrides |
-| `injectPoseFrame(page, lm)` | Call `window.__poseInstance._cb({poseLandmarks: lm, ...})` to drive the app's `onResults` path with fake landmarks |
-
----
-
-## File layout
-
-```
-tests/playwright/
-├── exercises/
-│   ├── _helpers.ts                  ← shared helpers (read before modifying)
-│   ├── squat-rep-counter.spec.ts    ← real test: rep-counter category (Y4M-based)
-│   ├── deadhang-pose-hold.spec.ts   ← real test: pose-hold category (Y4M-based)
-│   ├── catcow-mobility.spec.ts      ← real test: mobility category (Y4M-based)
-│   ├── bandpullapart.spec.ts        ← real test: audit D3 — invertedPolarity fix (landmark injection)
-│   ├── lsit.spec.ts                 ← real test: audit D2 — MM:SS timer location (landmark injection)
-│   ├── dip.spec.ts                  ← real test: audit D1 — orientation hint dropped (landmark injection)
-│   ├── pushup.spec.ts           ┐
-│   ├── lunge.spec.ts            │  placeholder tests (16 files)
-│   ├── ...                      ┘  each needs a Y4M recording to expand
-└── fixtures/
-    ├── black-frame-320x240.y4m  ← stub webcam input (no human = reps stay at 0)
-    ├── generate-stubs.js        ← script that generated black-frame-*.y4m
-    ├── write-placeholders.js    ← script that generated placeholder spec files
-    └── README.md                ← Y4M format reference + ffmpeg commands
-```
-
----
-
-## Audit-derived specs (landmark injection approach)
-
-Three specs — `bandpullapart`, `lsit`, `dip` — were added as part of the refactor behavioral-equivalence audit (`docs/refactor-audit-2026-04-10.md`). They don't use Y4M recordings. Instead, they inject fake MediaPipe landmark frames directly into the app's `onResults` callback.
-
-**How it works:**
-
-The Pose stub in `_helpers.ts` exposes each `Pose` instance on `window.__poseInstance`. The `_cb` property holds the `onResults` callback registered by the app. Calling `__poseInstance._cb({poseLandmarks: [...], poseWorldLandmarks: [...]})` drives the same code path that real MediaPipe would — including the `isInPosition` gate and `exerciseDef.analyze(lm)`.
-
-**Correct ordering matters:**
-
-`switchExercise()` dispatches a `change` event that resets `state.workoutState` to `'idle'`. If you switch exercise *after* `startWorkout()`, `analyze()` will be skipped when you inject frames (the `onResults` handler returns early when not `'active'`).
-
-Always do: `jumpToWorkout` → `switchExercise` → `startWorkout` → `injectPoseFrame`.
-
-**Template:**
-
-```typescript
-await loadPage(page);
-await waitForApp(page);
-await jumpToWorkout(page);
-await switchExercise(page, 'myexercise');   // ← before startWorkout
-await startWorkout(page);                   // ← 3s countdown → active state
-
-const lm = makeLandmarks({ 11: { x: 0.4, y: 0.2 }, /* ... */ });
-await injectPoseFrame(page, lm);
-
-await expect(page.locator('#rep-counter')).toHaveText('1');
-```
-
-**Why dispatchEvent instead of locator.click:**
-
-After `jumpToWorkout()`, the `#loading` overlay is still visible (getUserMedia hangs in headless Chrome). `page.locator('#btn-start').click({force: true})` bypasses Playwright's actionability checks but still sends a real mouse event that `#loading` (z-index: 100) intercepts at the compositor level. `page.evaluate(() => element.dispatchEvent(new MouseEvent('click', {bubbles: true})))` routes directly to the element's event listeners, bypassing the compositor. `startWorkout()` uses this internally.
-
----
-
-## Expanding a placeholder test
-
-1. **Record a Y4M file** with the exercise visible:
-
-   ```bash
-   # Record 30 seconds of webcam
-   ffmpeg -f avfoundation -i "0" -t 30 -pix_fmt yuv420p \
-     tests/playwright/fixtures/squat-reps.y4m
-   ```
-
-2. **Update `playwright.config.ts`** to point at the new Y4M:
-   ```ts
-   `--use-file-for-fake-video-capture=${Y4M_STUB}` // change Y4M_STUB
-   ```
-   Or add a new project per exercise type if you need multiple recordings.
-
-3. **Expand the placeholder spec** with pose-detection assertions. The test stub has a `TODO` comment listing what to assert.
-
-4. **Simulate pose results** by calling `pose._cb({poseLandmarks: [...]})` from `page.evaluate()` after navigating to workout state. The Pose stub stores the `onResults` callback in `this._cb`.
-
----
-
-## Key constraints — do not break
-
-- **Do not modify `index.html`** to expose globals. The DOM-observation strategy keeps tests decoupled from app implementation.
-- **Do not remove `Access-Control-Allow-Origin: *`** from route handlers. CDN scripts have `crossorigin="anonymous"` — missing CORS header blocks script load.
-- **Do not change `waitUntil: 'load'`** in `page.goto()`. The `'load'` event is what triggers the inline callback. `'domcontentloaded'` fires too early.
-- **Keep the black-frame Y4M in the repo**. It's 112 KB and is the authoritative stub for headless runs.
+They cannot tell you whether a cue *feels* right on a real body in real clothes from 6–7 feet. Form-analysis and gesture changes still need Scott's phone. See `docs/exercise-testing-protocol.md`.

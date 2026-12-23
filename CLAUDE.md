@@ -32,7 +32,7 @@ FormCheck — a real-time AI fitness form coach that uses phone camera + MediaPi
 ## Critical Rules
 
 ### 1. index.html IS THE SINGLE SOURCE OF TRUTH
-All code lives in `index.html`. No external JS files, no build step. Sections marked `// ===== NAME =====`. Order: CSS → HTML → MediaPipe CDNs → JS (state → helpers → silhouettes → gesture → state machine → exercises → events → MediaPipe init → camera).
+All app code lives in `index.html`. No build step, and no script files other than the self-hosted pose library in `vendor/mediapipe-pose/` (never edit it by hand). Sections marked `// ===== NAME =====`; the order is in `docs/specs/architecture-map.md`.
 
 ### 2. UNDERSTAND THE ARCHITECTURE BEFORE CHANGING CODE
 Full map: `docs/specs/architecture-map.md`. Read it before touching any section you haven't worked in recently.
@@ -49,19 +49,20 @@ Full reference: `docs/mediapipe-reference.md`. Landmarks are 0–1 normalized; `
 6. Check if existing code already handles it — search before building
 
 ### 5. TESTING PROTOCOL
-- **Test file**: `tests.js`. Run with `node tests.js`.
+- **Run** `node tests.js` (about 1 second). Tests live in `tests/unit/`. Full guide: `docs/playwright-harness-guide.md`.
 - **Test after every change** — not just at the end of a sprint.
 - **Write tests for new features AND bug fixes** — every fix gets a regression test.
 - **If a test fails, stop and fix it** before moving on.
-- **Tests extract pure logic** from index.html and run it in Node.js (no browser needed).
+- **Tests run the real script** from index.html in a stand-in browser (`tests/harness.js`) — never copy app code into a test.
+- **Before merging**, also run `py -m unittest tests/test_server.py`, `npm run test:browser` and `node tests/mutation-check.js`.
 - **Real-device testing is essential** — some bugs only appear on an actual phone. Flag form-analysis or gesture changes for Scott to test.
 
 ### 6. PHONE/BROWSER CONSTRAINTS
 - **iOS Safari requires a user gesture** to unlock Web Speech API. We handle this with a touchstart/click listener that speaks a silent utterance. Don't remove it.
 - **Camera requires HTTPS** on iOS Safari. Use self-signed certs (port 8443) or ngrok.
-- **The canvas is mirrored** (`transform: scaleX(-1)`) to feel natural. Drawing coordinates are NOT mirrored — MediaPipe handles that internally.
+- **The camera picture is mirrored** with CSS (the `.mirrored` class on the camera container) to feel natural. Drawing coordinates are NOT mirrored.
 - **Performance matters** — this runs on a phone. Don't add heavy models (we keep MediaPipe Pose as the only ML model).
-- **CDN script tags, not ES modules** — `Pose`, `Camera`, and drawing utils are global. Don't try to `import` them.
+- **A plain script tag, not ES modules** — `Pose` is a global loaded from `vendor/mediapipe-pose/pose.js`. Don't try to `import` it, and never load code from another site.
 
 ### 7. VOICE COACHING RULES
 The voice system uses layered gating — **do not bypass it**. If something "needs" to speak every frame, it's a bug. Full architecture and cue-adding guide: `docs/specs/voice-architecture.md`.
@@ -86,13 +87,19 @@ If an assumption turns out to be wrong mid-task: **stop, state what you got wron
 ### 10. HARD STOPS (per Hub `Tiered posture` rule)
 Stop and present a plan before: modifications to the state machine, voice gating architecture, MediaPipe analysis thresholds, or anything that touches multiple interconnected systems at once.
 
-### 11. MID-SESSION DRIFT CHECK
+### 11. SECURITY RULES (enforced by tests — see `docs/specs/refresh-2026-12.md` §4)
+- No code or content from other sites; the page's security policy (CSP) stays strict.
+- No network calls in the app. The camera is video only — never the microphone, never recorded.
+- Never build HTML from data (`innerHTML` and friends are banned). Anything read from storage or a file is cleaned first.
+- `server.py` hands out a fixed list of files. Never serve this folder with `python -m http.server`. Never commit `*.pem`.
+
+### 12. MID-SESSION DRIFT CHECK
 Every 3–5 meaningful interactions, re-anchor against the original session goal. If you detect drift, **surface it explicitly** — don't silently re-orient. Full protocol: `docs/session-management.md`.
 
 ---
 
 ## Known Quirks & Edge Cases
-- **Baggy clothing** throws off hip/knee landmark detection. Thresholds were deliberately loosened (e.g., hip sag at 145° not 155°). Do not tighten them toward "biomechanically correct" without re-testing on real users.
+- **Baggy clothing** throws off hip/knee landmark detection. Thresholds were deliberately loosened (hip sag is `BODY_LINE_SAG = 135` true degrees — the old "145" on an uncorrected picture). Do not tighten them toward "biomechanically correct" without re-testing on real users.
 - **MediaPipe jitter** — partially occluded limbs cause landmarks to jump. We use smoothed angles and direction tracking (`state.prevAngle`) rather than raw per-frame values. New exercise analyzers must follow the same pattern.
 
 ---
@@ -111,7 +118,11 @@ Every 3–5 meaningful interactions, re-anchor against the original session goal
 11. **Calibration needs positioning before tracking.** Require silhouette alignment + 2-second hold before starting, and use a jitter-aware direction-reversal threshold (~4°). Any feature tracking joint angles at distance needs this.
 12. **Smart calibration covers multiple exercises from fewer movements.** Squat ROM → squat + lunge; pushup ROM → pushup + pullup. 6 total reps calibrate all 4 rep-based exercises.
 13. **Direction changes need consecutive-frame filtering.** Require N consecutive frames (3 works well) all moving the same direction before flipping phase — single-frame crossings are just jitter.
-14. **Playwright tests can't reach app JS globals.** All app code is inside `window.addEventListener('load', fn)` — closure-scoped, not on `window`. Tests must use DOM-observable state: `#exercise-select` options, `#camera-permission` visibility, `#exercise-name` / `#rep-counter` text.
+14. **App code is private to its load block.** Tests reach it through the test hook (`window.__FORMCHECK_TEST_HOOK__`, bottom of the script). If a test needs a new function, add it to the hook's list.
+15. **Angles must be corrected for the picture's shape.** Landmarks are 0–1 fractions of a non-square picture. Always use `angle()` / `sideAngle()` / `torsoLean()`; never do raw `atan2` on landmark x/y.
+16. **Detect turning points, not frame-to-frame changes.** Slow movement changes only 2–3° per frame and hides under any per-frame threshold.
+17. **Never send the pose model a frame while it is still loading or busy** (`poseBusy`). Overlapping calls stall it.
+18. **Never write a literal script tag in text above the app script** (comments, CSS, HTML). The tests find the app script by its opening tag.
 
 ---
 
@@ -121,6 +132,8 @@ Project-specific supporting docs live in `./docs/`. At session start, check if t
 | Doc | Purpose |
 |-----|---------|
 | `roadmap.md` | 6-phase roadmap, current phase, completed items |
+| `docs/specs/refresh-2026-12.md` | The December 2026 refresh: what changed, threshold policy, security model, phone checklist |
+| `docs/playwright-harness-guide.md` | How the four kinds of test work and how to write one |
 | `docs/specs/architecture-map.md` | Where everything lives in index.html (section map + function table) |
 | `docs/specs/voice-architecture.md` | Voice gating layers, cue-adding guide, cooldown values |
 | `docs/session-management.md` | Keeping long sessions on track, drift prevention |
