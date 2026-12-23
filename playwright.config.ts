@@ -2,79 +2,66 @@ import { defineConfig, devices } from '@playwright/test';
 import path from 'path';
 
 /**
- * FormChecker Playwright test configuration.
+ * FormCheck browser tests.
  *
- * Key design decision: Chromium's --use-file-for-fake-video-capture flag injects
- * a Y4M video file as the camera device. This lets us test the full getUserMedia()
- * → MediaPipe initialization path without a real webcam. Black-frame stubs produce
- * deterministic output (poseLandmarks = null → rep counter stays at 0).
+ * - The page is served by the project's own `server.py --local --port 3939`, so the
+ *   tests also prove the server's allow-list has every file the app needs.
+ * - Camera: Chromium's fake camera plays a black picture (no person in view).
+ * - Pose model: replaced by a stand-in in most tests (see exercises/_helpers.ts);
+ *   security.spec.ts loads the real vendored model once.
  *
- * See docs/playwright-harness-guide.md for the full guide.
+ * Run:  npm run test:browser
+ * If Playwright says its browser is missing, either run `npx playwright install chromium`
+ * or point FORMCHECK_CHROMIUM at a Chromium/Chrome program you already have.
  */
 
-// Absolute path required by Chrome's fake video capture flag.
-// Forward slashes used explicitly — Chrome on Windows accepts both, but forward
-// slashes avoid escaping edge cases in shell interpolation.
+// Absolute path required by Chrome's fake video capture flag (forward slashes work everywhere).
 const Y4M_STUB = path
   .resolve(__dirname, 'tests/playwright/fixtures/black-frame-320x240.y4m')
   .replace(/\\/g, '/');
 
+const PORT = 3939;
+const PYTHON = process.env.FORMCHECK_PYTHON || (process.platform === 'win32' ? 'py' : 'python3');
+
 export default defineConfig({
   testDir: './tests/playwright/exercises',
+  outputDir: 'test-results/artifacts',
 
-  // CDN scripts are mocked in loadPage() so tests run in < 2 s.
-  // 30 s is the hard cap; if a test takes longer, something is broken.
   timeout: 30_000,
   expect: { timeout: 10_000 },
 
-  // Run tests in parallel files; within a file, keep serial order.
   fullyParallel: true,
   workers: process.env.CI ? 1 : 2,
 
   use: {
-    baseURL: 'http://localhost:3939',
+    baseURL: `http://localhost:${PORT}`,
     headless: true,
-
-    // Fake webcam: Chromium streams black-frame-320x240.y4m in a loop.
-    // With no human visible, MediaPipe returns poseLandmarks = null every frame.
+    viewport: { width: 390, height: 844 },   // a phone held upright — how the app is really used
     launchOptions: {
+      executablePath: process.env.FORMCHECK_CHROMIUM || undefined,
       args: [
         '--use-fake-device-for-media-stream',
+        '--use-fake-ui-for-media-stream',
         `--use-file-for-fake-video-capture=${Y4M_STUB}`,
-        '--no-sandbox',
-        '--disable-setuid-sandbox',
-        // MediaPipe WASM is mocked by loadPage() — no WASM actually loads.
-        // Kept for when real recordings replace black-frame stubs.
       ],
     },
-
-    // Grant camera permission automatically so tests don't hit the browser
-    // permission prompt.
     permissions: ['camera'],
-
-    // Navigation timeout: CDN is mocked so pages load in < 500 ms.
-    // Set a hard cap so a missed route causes a fast, obvious failure.
     navigationTimeout: 15_000,
     actionTimeout: 10_000,
   },
 
-  // Serve FormChecker root over HTTP so MediaPipe WASM fetch() calls
-  // succeed (file:// origins can hit CORS issues with CDN-fetched WASM).
+  // The project's own hardened server, in laptop mode (this computer only, plain HTTP).
   webServer: {
-    command: 'python -m http.server 3939',
-    url: 'http://localhost:3939',
+    command: `${PYTHON} server.py --local --port ${PORT}`,
+    url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 15_000,
   },
 
   projects: [
-    {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
-    },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 } } },
   ],
 
-  // Write HTML report to test-results/
   reporter: [
     ['list'],
     ['html', { outputFolder: 'test-results/playwright-report', open: 'never' }],
