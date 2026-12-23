@@ -1,79 +1,40 @@
 @echo off
+:: Always run from this file's own folder, wherever it was started from.
+cd /d "%~dp0"
 echo.
 echo  FormCheck - AI Fitness Coach
 echo  ============================
 echo.
-echo  [1] Laptop only (HTTP - port 8080)
-echo  [2] Laptop + Phone (HTTPS - port 8443)
+echo  [1] Laptop only   (this computer - http://localhost:8080)
+echo  [2] Laptop + Phone (your Wi-Fi  - https, port 8443)
 echo.
 set /p choice="  Choose mode (1 or 2): "
 
-if "%choice%"=="2" goto https_mode
+set "MODE=--local"
+if "%choice%"=="2" set "MODE="
 
-:http_mode
+:: Both modes run server.py, which serves only the app's own files.
+:: (Do not swap this for "python -m http.server": that shares the whole folder.)
+
 :: Try the Windows Python Launcher first (most reliable on Windows)
 where py >nul 2>nul
 if %ERRORLEVEL% EQU 0 (
-    echo.
-    echo  Starting HTTP server with py...
-    echo  Open your browser to: http://localhost:8080
-    echo.
-    echo  Press Ctrl+C to stop.
-    echo.
-    py -m http.server 8080
+    py server.py %MODE%
     goto :end
 )
 
 where python >nul 2>nul
 if %ERRORLEVEL% EQU 0 (
-    echo.
-    echo  Starting HTTP server with python...
-    echo  Open your browser to: http://localhost:8080
-    echo.
-    echo  Press Ctrl+C to stop.
-    echo.
-    python -m http.server 8080
+    python server.py %MODE%
     goto :end
 )
 
 where python3 >nul 2>nul
 if %ERRORLEVEL% EQU 0 (
-    echo.
-    echo  Starting HTTP server with python3...
-    echo  Open your browser to: http://localhost:8080
-    echo.
-    echo  Press Ctrl+C to stop.
-    echo.
-    python3 -m http.server 8080
+    python3 server.py %MODE%
     goto :end
 )
 
-goto :no_python
-
-:https_mode
-:: Try the Windows Python Launcher first
-where py >nul 2>nul
-if %ERRORLEVEL% EQU 0 (
-    echo.
-    py server.py
-    goto :end
-)
-
-where python >nul 2>nul
-if %ERRORLEVEL% EQU 0 (
-    echo.
-    python server.py
-    goto :end
-)
-
-where python3 >nul 2>nul
-if %ERRORLEVEL% EQU 0 (
-    echo.
-    python3 server.py
-    goto :end
-)
-
-:no_python
 echo.
 echo  ERROR: Python is not installed or not on your PATH.
 echo.
